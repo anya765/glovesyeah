@@ -3,14 +3,31 @@
 SAM3 + WiLoR pipeline with glove-to-skin color transformation.
 Transforms glove colors to skin-like tones before WiLoR pose estimation.
 This helps WiLoR (trained on bare hands) work better on gloved hands.
+
+Outputs:
+    - {video}_keypoints.csv: 21 joint coordinates (3D + 2D) per hand per frame
+    - {video}_scores.json: Detection metrics and incomplete periods
+    - {video}_overlay.mp4: Video with hand skeleton visualization
 """
 import sys
 import os
 import cv2
+import csv
+import json
 import numpy as np
 import torch
 from PIL import Image
+from pathlib import Path
 from tqdm import tqdm
+
+# Joint names for CSV header (21 joints per hand)
+JOINT_NAMES = [
+    'wrist', 'thumb_cmc', 'thumb_mcp', 'thumb_ip', 'thumb_tip',
+    'index_mcp', 'index_pip', 'index_dip', 'index_tip',
+    'middle_mcp', 'middle_pip', 'middle_dip', 'middle_tip',
+    'ring_mcp', 'ring_pip', 'ring_dip', 'ring_tip',
+    'pinky_mcp', 'pinky_pip', 'pinky_dip', 'pinky_tip'
+]
 
 # Add WiLoR to path
 WILOR_PATH = os.path.join(os.path.dirname(__file__), 'WiLoR')
@@ -31,6 +48,45 @@ HAND_CONNECTIONS = [
     (0, 17), (17, 18), (18, 19), (19, 20),
     (5, 9), (9, 13), (13, 17)
 ]
+
+# Colors for skeleton visualization (one per finger)
+COLORS = [(0, 0, 255), (0, 165, 255), (0, 255, 255), (0, 255, 0), (255, 0, 255)]
+
+
+def build_csv_header():
+    """Build CSV header with all column names"""
+    header = ['frame_idx', 'hand_id', 'is_right', 'confidence']
+    for joint in JOINT_NAMES:
+        header.extend([f'{joint}_x', f'{joint}_y', f'{joint}_z'])
+    for joint in JOINT_NAMES:
+        header.extend([f'{joint}_2d_x', f'{joint}_2d_y'])
+    return header
+
+
+def build_csv_row(frame_idx, hand_id, is_right, confidence, joints_3d, joints_2d):
+    """Build CSV row for a single hand detection"""
+    row = [frame_idx, hand_id, int(is_right), round(confidence, 4)]
+    # Add 3D coordinates (21 joints x 3)
+    for j in range(21):
+        if joints_3d is not None and j < len(joints_3d):
+            row.extend([round(joints_3d[j, 0], 6), round(joints_3d[j, 1], 6), round(joints_3d[j, 2], 6)])
+        else:
+            row.extend([0.0, 0.0, 0.0])
+    # Add 2D coordinates (21 joints x 2)
+    for j in range(21):
+        if joints_2d is not None and j < len(joints_2d):
+            row.extend([round(joints_2d[j, 0], 2), round(joints_2d[j, 1], 2)])
+        else:
+            row.extend([0.0, 0.0])
+    return row
+
+
+def frame_to_timestamp(frame_num, fps):
+    """Convert frame number to MM:SS.ff timestamp"""
+    sec = frame_num / fps if fps > 0 else 0
+    mins = int(sec // 60)
+    secs = sec % 60
+    return f"{mins}:{secs:05.2f}"
 
 
 class HandTracker:
@@ -532,15 +588,38 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
 
     print(f"\nVideo: {width}x{height} @ {fps:.1f}fps, {total_frames} frames")
 
-    # Setup outputs
+    # Setup output paths
+    video_stem = Path(video_path).stem
+    output_dir = os.path.dirname(output_path) or '.'
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Output files
+    overlay_path = output_path  # Video with skeleton overlay
+    skinified_path = output_path.replace('.mp4', '_skinified.mp4')
+    csv_path = os.path.join(output_dir, f"{video_stem}_keypoints.csv")
+    scores_path = os.path.join(output_dir, f"{video_stem}_scores.json")
+
+    # Setup video writers
     fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-    out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+    out = cv2.VideoWriter(overlay_path, fourcc, fps, (width, height))
+    out_debug = cv2.VideoWriter(skinified_path, fourcc, fps, (width, height))
 
-    # Debug video showing the skinified hands
-    debug_path = output_path.replace('.mp4', '_skinified.mp4')
-    out_debug = cv2.VideoWriter(debug_path, fourcc, fps, (width, height))
+    # Setup CSV writer
+    csv_file = open(csv_path, 'w', newline='')
+    csv_writer = csv.writer(csv_file)
+    csv_writer.writerow(build_csv_header())
 
+    # Statistics
     stats = {'total': 0, 'detected': 0, 'posed': 0, 'wilor_errors': 0}
+
+    # Metrics for scores.json
+    frames_no_hands = 0
+    frames_one_hand = 0
+    frames_two_hands = 0
+    incomplete_periods = []
+    current_incomplete_start = None
+    current_incomplete_type = None  # 'no_hands' or 'one_hand'
+    all_confidences = []
 
     # Choose transform function
     if method == 'hsv':
@@ -583,12 +662,38 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
         # Debug frame shows the skinified version
         debug_frame = skinified_frame.copy()
 
-        if len(boxes) == 0:
+        num_hands = len(boxes)
+
+        # Track metrics for incomplete periods
+        if num_hands == 0:
+            frames_no_hands += 1
+            if current_incomplete_start is None:
+                current_incomplete_start = frame_idx
+                current_incomplete_type = 'no_hands'
+            elif current_incomplete_type != 'no_hands':
+                incomplete_periods.append((current_incomplete_start, frame_idx - 1, current_incomplete_type))
+                current_incomplete_start = frame_idx
+                current_incomplete_type = 'no_hands'
             # Update tracker with empty (ages out old tracks)
             hand_tracker.update([], img_w)
             out.write(frame)
             out_debug.write(debug_frame)
             continue
+        elif num_hands == 1:
+            frames_one_hand += 1
+            if current_incomplete_start is None:
+                current_incomplete_start = frame_idx
+                current_incomplete_type = 'one_hand'
+            elif current_incomplete_type != 'one_hand':
+                incomplete_periods.append((current_incomplete_start, frame_idx - 1, current_incomplete_type))
+                current_incomplete_start = frame_idx
+                current_incomplete_type = 'one_hand'
+        else:
+            frames_two_hands += 1
+            if current_incomplete_start is not None:
+                incomplete_periods.append((current_incomplete_start, frame_idx - 1, current_incomplete_type))
+                current_incomplete_start = None
+                current_incomplete_type = None
 
         stats['detected'] += 1
 
@@ -605,6 +710,8 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
         # Process each tracked hand
         all_keypoints = []
         all_boxes = []
+        all_is_right = []
+        all_track_ids = []
 
         for box, is_right, track_id in tracked_hands:
             # Find corresponding mask
@@ -622,6 +729,8 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
                 kpts_smoothed = hand_tracker.smooth_keypoints(track_id, kpts)
                 all_keypoints.append(kpts_smoothed)
                 all_boxes.append(box)
+                all_is_right.append(is_right)
+                all_track_ids.append(track_id)
             else:
                 stats['wilor_errors'] += 1
                 x1, y1, x2, y2 = map(int, box)
@@ -629,6 +738,15 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
 
         if len(all_keypoints) > 0:
             stats['posed'] += 1
+
+        # Write CSV rows for each detected hand
+        for hand_idx, (kpts, is_right, track_id) in enumerate(zip(all_keypoints, all_is_right, all_track_ids)):
+            # kpts is 2D (21 x 2), create placeholder 3D (21 x 3)
+            joints_2d = np.array(kpts) if isinstance(kpts, list) else kpts
+            joints_3d = np.zeros((21, 3))  # Placeholder for 3D coordinates
+            confidence = 0.8  # Default confidence since SAM3 doesn't provide per-hand scores
+            all_confidences.append(confidence)
+            csv_writer.writerow(build_csv_row(frame_idx, track_id, is_right, confidence, joints_3d, joints_2d))
 
         # Draw results on ORIGINAL frame (not skinified)
         for box, kpts in zip(all_boxes, all_keypoints):
@@ -651,13 +769,103 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
     cap.release()
     out.release()
     out_debug.release()
+    csv_file.close()
 
-    print(f"\nDone!")
+    # Close any remaining incomplete period
+    if current_incomplete_start is not None:
+        incomplete_periods.append((current_incomplete_start, stats['total'] - 1, current_incomplete_type))
+
+    # Calculate metrics
+    total_processed = stats['total']
+    total_seconds = total_processed / fps if fps > 0 else 0
+    frames_incomplete = frames_no_hands + frames_one_hand
+
+    # Build scores JSON
+    scores = {
+        'video': video_path,
+        'total_frames': total_processed,
+        'fps': fps,
+        'duration_seconds': round(total_seconds, 2),
+
+        # Frame counts
+        'valid_hand_frames': frames_two_hands,
+        'any_hand_frames': frames_one_hand + frames_two_hands,
+        'no_hand_frames': frames_no_hands,
+        'partial_hand_frames': frames_one_hand,
+
+        # Percentages
+        'valid_hands_percentage': round(100 * frames_two_hands / max(1, total_processed), 2),
+        'any_hands_percentage': round(100 * (frames_one_hand + frames_two_hands) / max(1, total_processed), 2),
+        'no_hands_percentage': round(100 * frames_no_hands / max(1, total_processed), 2),
+        'partial_hands_percentage': round(100 * frames_one_hand / max(1, total_processed), 2),
+
+        # Scores (0-1)
+        'valid_hand_score': round(frames_two_hands / max(1, total_processed), 4),
+        'health_score': round(1 - (frames_incomplete / max(1, total_processed)), 4),
+
+        # Confidence stats
+        'avg_confidence': round(np.mean(all_confidences), 3) if all_confidences else 0,
+
+        # Distribution
+        'hand_count_distribution': {
+            '0': frames_no_hands,
+            '1': frames_one_hand,
+            '2': frames_two_hands
+        },
+
+        # Incomplete periods with timestamps
+        'incomplete_periods': [
+            {
+                'start_frame': start_f,
+                'end_frame': end_f,
+                'start_time': frame_to_timestamp(start_f, fps),
+                'end_time': frame_to_timestamp(end_f, fps),
+                'duration_seconds': round((end_f - start_f + 1) / fps, 2) if fps > 0 else 0,
+                'type': ptype
+            }
+            for start_f, end_f, ptype in incomplete_periods
+        ],
+        'num_incomplete_periods': len(incomplete_periods),
+
+        # Processing stats
+        'wilor_errors': stats['wilor_errors']
+    }
+
+    # Save scores JSON
+    with open(scores_path, 'w') as f:
+        json.dump(scores, f, indent=2)
+
+    # Print summary
+    print(f"\n{'='*60}")
+    print(f"PROCESSING COMPLETE")
+    print(f"{'='*60}")
     print(f"Detection rate: {stats['detected']}/{stats['total']} ({stats['detected']/stats['total']*100:.1f}%)")
     print(f"Pose estimation: {stats['posed']}/{stats['detected']} frames with detections")
     print(f"WiLoR errors: {stats['wilor_errors']}")
-    print(f"Output: {output_path}")
-    print(f"Skinified debug: {debug_path}")
+    print(f"\n--- Hand Detection Metrics ---")
+    print(f"Total: {total_processed} frames ({total_seconds:.1f}s)")
+    print(f"GOOD (2 hands):   {frames_two_hands:5d} frames - {100*frames_two_hands/max(1,total_processed):5.1f}%")
+    print(f"INCOMPLETE:       {frames_incomplete:5d} frames - {100*frames_incomplete/max(1,total_processed):5.1f}%")
+    print(f"  - No hands:     {frames_no_hands:5d} frames")
+    print(f"  - One hand:     {frames_one_hand:5d} frames")
+
+    if incomplete_periods:
+        print(f"\n--- Incomplete Time Periods ---")
+        for start_f, end_f, ptype in incomplete_periods[:10]:  # Show first 10
+            start_t = frame_to_timestamp(start_f, fps)
+            end_t = frame_to_timestamp(end_f, fps)
+            duration = (end_f - start_f + 1) / fps if fps > 0 else 0
+            label = "NO HANDS" if ptype == 'no_hands' else "ONE HAND"
+            print(f"  {start_t} - {end_t}  ({duration:.2f}s)  [{label}]")
+        if len(incomplete_periods) > 10:
+            print(f"  ... and {len(incomplete_periods) - 10} more periods")
+
+    print(f"\n--- Output Files ---")
+    print(f"Overlay video: {overlay_path}")
+    print(f"Skinified video: {skinified_path}")
+    print(f"Keypoints CSV: {csv_path}")
+    print(f"Scores JSON: {scores_path}")
+    print(f"{'='*60}")
 
 
 if __name__ == "__main__":

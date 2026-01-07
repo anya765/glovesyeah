@@ -183,13 +183,22 @@ def main():
         if output_path:
             results['success'].append(output_path)
 
-            # Upload to S3 if requested
+            # Upload all output files to S3 if requested
             if args.upload_to_s3:
-                upload_to_s3(output_path, args.upload_to_s3)
-                # Also upload skinified version if it exists
-                skinified = output_path.replace('.mp4', '_skinified.mp4')
-                if os.path.exists(skinified):
-                    upload_to_s3(skinified, args.upload_to_s3)
+                base_stem = Path(output_path).stem.replace('_hands', '')
+                output_dir = os.path.dirname(output_path)
+
+                # List of output files to upload
+                outputs_to_upload = [
+                    output_path,  # {base}_hands.mp4
+                    output_path.replace('_hands.mp4', '_hands_skinified.mp4'),  # skinified
+                    os.path.join(output_dir, f"{base_stem}_keypoints.csv"),  # CSV
+                    os.path.join(output_dir, f"{base_stem}_scores.json"),  # JSON
+                ]
+
+                for out_file in outputs_to_upload:
+                    if os.path.exists(out_file):
+                        upload_to_s3(out_file, args.upload_to_s3)
         else:
             results['failed'].append(s3_path)
 
