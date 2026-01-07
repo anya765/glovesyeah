@@ -593,16 +593,14 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
     output_dir = os.path.dirname(output_path) or '.'
     os.makedirs(output_dir, exist_ok=True)
 
-    # Output files
-    overlay_path = output_path  # Video with skeleton overlay
-    skinified_path = output_path.replace('.mp4', '_skinified.mp4')
-    csv_path = os.path.join(output_dir, f"{video_stem}_keypoints.csv")
-    scores_path = os.path.join(output_dir, f"{video_stem}_scores.json")
+    # Output files (with -g suffix for glove processing)
+    overlay_path = output_path.replace('.mp4', '-g.mp4') if '.mp4' in output_path else output_path + '-g.mp4'
+    csv_path = os.path.join(output_dir, f"{video_stem}_keypoints-g.csv")
+    scores_path = os.path.join(output_dir, f"{video_stem}_scores-g.json")
 
     # Setup video writers
     fourcc = cv2.VideoWriter_fourcc(*'mp4v')
     out = cv2.VideoWriter(overlay_path, fourcc, fps, (width, height))
-    out_debug = cv2.VideoWriter(skinified_path, fourcc, fps, (width, height))
 
     # Setup CSV writer
     csv_file = open(csv_path, 'w', newline='')
@@ -659,9 +657,6 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
         for mask in masks:
             skinified_frame = transform_fn(skinified_frame, mask)
 
-        # Debug frame shows the skinified version
-        debug_frame = skinified_frame.copy()
-
         num_hands = len(boxes)
 
         # Track metrics for incomplete periods
@@ -677,7 +672,6 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
             # Update tracker with empty (ages out old tracks)
             hand_tracker.update([], img_w)
             out.write(frame)
-            out_debug.write(debug_frame)
             continue
         elif num_hands == 1:
             frames_one_hand += 1
@@ -754,21 +748,12 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
             cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
             draw_hand_landmarks(frame, kpts, color=(0, 255, 0), thickness=2)
 
-        # Also draw on debug frame
-        for box, kpts in zip(all_boxes, all_keypoints):
-            x1, y1, x2, y2 = map(int, box)
-            cv2.rectangle(debug_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            draw_hand_landmarks(debug_frame, kpts, color=(0, 255, 0), thickness=2)
-
         cv2.putText(frame, f"Frame {frame_idx}", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-        cv2.putText(debug_frame, f"Frame {frame_idx} - Skinified", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
 
         out.write(frame)
-        out_debug.write(debug_frame)
 
     cap.release()
     out.release()
-    out_debug.release()
     csv_file.close()
 
     # Close any remaining incomplete period
@@ -862,7 +847,6 @@ def run_sam3_wilor_skinify(video_path, output_path, text_prompt="gloved hand", m
 
     print(f"\n--- Output Files ---")
     print(f"Overlay video: {overlay_path}")
-    print(f"Skinified video: {skinified_path}")
     print(f"Keypoints CSV: {csv_path}")
     print(f"Scores JSON: {scores_path}")
     print(f"{'='*60}")

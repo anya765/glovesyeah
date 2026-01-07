@@ -188,12 +188,11 @@ def main():
                 base_stem = Path(output_path).stem.replace('_hands', '')
                 output_dir = os.path.dirname(output_path)
 
-                # List of output files to upload
+                # List of output files to upload (with -g suffix)
                 outputs_to_upload = [
-                    output_path,  # {base}_hands.mp4
-                    output_path.replace('_hands.mp4', '_hands_skinified.mp4'),  # skinified
-                    os.path.join(output_dir, f"{base_stem}_keypoints.csv"),  # CSV
-                    os.path.join(output_dir, f"{base_stem}_scores.json"),  # JSON
+                    output_path.replace('.mp4', '-g.mp4'),  # {base}_hands-g.mp4
+                    os.path.join(output_dir, f"{base_stem}_keypoints-g.csv"),  # CSV
+                    os.path.join(output_dir, f"{base_stem}_scores-g.json"),  # JSON
                 ]
 
                 for out_file in outputs_to_upload:
