@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env
+
+# Videos and outputs
+*.mp4
+*.avi
+*.mov
+*.MP4
+*.AVI
+*.MOV
+/videos/
+/outputs/
+
+# Model weights (download separately)
+WiLoR/pretrained_models/*.ckpt
+WiLoR/pretrained_models/*.pt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

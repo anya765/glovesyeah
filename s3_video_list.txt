@@ -1,0 +1,51 @@
+# S3 Video List - Third Person Processing
+# Format: s3_path
+
+# decluttering_storage sequences
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_2
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_3
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_4
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_5
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_6
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_7
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/decluttering_storage/decluttering_storage_seq1__gloves_8
+
+# starting_boat sequences
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/starting_boat/starting_boat_seq1__gloves_1
+
+# ac_maintenance seq4
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_2
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_3
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_4
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_5
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_6
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_7
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_8
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_9
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_10
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_11
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_12
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_13
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_14
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_15
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_16
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_17
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_18
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq4__gloves_19
+
+# ac_maintenance seq5
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_2
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_3
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_4
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_5
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq5__gloves_6
+
+# ac_maintenance seq6-8
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq6__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq7__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq8__gloves_1
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq8__gloves_2
+s3://rellingxgdm-raw/rellingxgdm-raw/rellingxgdm-raw/CLIPPED/ac_maintenance/ac_maintenance_seq8__gloves_3
